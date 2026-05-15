@@ -1,5 +1,8 @@
+import { formatCurrency, type QuoteCostProject } from '@/components/quote-cost-data';
 import { getProjectRouteId, type Project, ProjectExecutionItem, ProjectExecutionSubItem, slugifyProjectName } from '@/components/project-data';
+import { getQuoteCostProjectsWithDbFinancials } from '@/lib/db/financial-flow-adapter';
 import { createPhase1DbClient } from '@/lib/db/phase1-client';
+import { buildProjectFinancialSummary } from '@/lib/db/project-financial-summary-read-model';
 import { createPhase1Repositories } from '@/lib/db/phase1-repositories';
 
 function formatDateLike(value: string | Date | null | undefined): string {
@@ -9,6 +12,31 @@ function formatDateLike(value: string | Date | null | undefined): string {
 }
 
 export type DbBackedProject = Project & { source: 'db' | 'mock' };
+
+type FinancialLookup = Map<string, QuoteCostProject>;
+
+function buildFinancialLookup(financialProjects: QuoteCostProject[]): FinancialLookup {
+  return new Map(financialProjects.map((project) => [project.id, project]));
+}
+
+function mergeProjectFinancial(project: DbBackedProject, financialLookup: FinancialLookup): DbBackedProject {
+  const financial = financialLookup.get(project.id);
+  if (!financial) {
+    return {
+      ...project,
+      budget: '-',
+      cost: '-',
+    };
+  }
+
+  const summary = buildProjectFinancialSummary(financial);
+
+  return {
+    ...project,
+    budget: formatCurrency(summary.quotationTotal),
+    cost: formatCurrency(summary.projectCostTotal),
+  };
+}
 
 function mapExecutionChild(row: {
   id: string;
@@ -80,7 +108,7 @@ export async function getDbProjectById(id: string): Promise<DbBackedProject | nu
   const project = await repositories.projects.findById(id);
   if (!project) return null;
 
-  const [executionItems, designTasks, procurementTasks, vendorTasks, requirementRows] = await Promise.all([
+  const [executionItems, designTasks, procurementTasks, vendorTasks, requirementRows, financialProjects] = await Promise.all([
     repositories.executionItems.listByProject(id),
     repositories.designTasks.listByProject(id),
     repositories.procurementTasks.listByProject(id),
@@ -91,6 +119,7 @@ export async function getDbProjectById(id: string): Promise<DbBackedProject | nu
       where project_id = $1
       order by updated_at desc, created_at desc
     `, [id]).catch(() => ({ rows: [] })),
+    getQuoteCostProjectsWithDbFinancials(),
   ]);
 
   const rootItems = executionItems.filter((item) => !item.parent_id).sort((a, b) => a.sort_order - b.sort_order);
@@ -119,7 +148,7 @@ export async function getDbProjectById(id: string): Promise<DbBackedProject | nu
     : [];
   const vendorNameById = new Map(vendorRows.map((vendor) => [vendor.id, vendor.name]));
 
-  return {
+  const baseProject: DbBackedProject = {
     id: project.id,
     code: project.code,
     name: project.name,
@@ -183,6 +212,9 @@ export async function getDbProjectById(id: string): Promise<DbBackedProject | nu
     })),
     source: 'db',
   };
+
+  const financialLookup = buildFinancialLookup(financialProjects);
+  return mergeProjectFinancial(baseProject, financialLookup);
 }
 
 export async function resolveDbProjectIdByRouteId(routeId: string): Promise<string | null> {
