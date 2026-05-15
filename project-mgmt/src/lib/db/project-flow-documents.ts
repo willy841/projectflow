@@ -27,63 +27,69 @@ export type ProjectProcurementDocumentReadModel = {
   }>;
 };
 
-export async function getProjectDesignDocument(projectId: string): Promise<ProjectDesignDocumentReadModel | null> {
-  const db = createPhase1DbClient();
-  const repositories = createPhase1Repositories(db);
-  const project = await repositories.projects.findById(projectId);
-  if (!project) return null;
+type LatestConfirmedTaskRow = {
+  taskId: string;
+  taskTitle: string;
+  confirmationId: string;
+  confirmedAt: string | null;
+};
 
-  const [tasks, confirmations] = await Promise.all([
-    repositories.designTasks.listByProject(projectId),
-    db.query<{ taskId: string; confirmationId: string }>(`
+async function listLatestConfirmedTasksByProject(projectId: string, flowType: 'design' | 'procurement') {
+  const db = createPhase1DbClient();
+
+  const taskTable = flowType === 'design' ? 'design_tasks' : 'procurement_tasks';
+
+  const result = await db.query<LatestConfirmedTaskRow>(
+    `
       select distinct on (tc.task_id)
         tc.task_id as "taskId",
-        tc.id as "confirmationId"
+        t.title as "taskTitle",
+        tc.id as "confirmationId",
+        tc.confirmed_at as "confirmedAt"
       from task_confirmations tc
-      where tc.flow_type = 'design'
+      inner join ${taskTable} t
+        on t.id = tc.task_id
+      where tc.flow_type = $2
         and tc.project_id = $1
         and tc.status = 'confirmed'
       order by tc.task_id, tc.confirmation_no desc, tc.confirmed_at desc, tc.created_at desc, tc.id desc
-    `, [projectId]),
-  ]);
+    `,
+    [projectId, flowType],
+  );
+
+  return result.rows;
+}
+
+export async function getProjectDesignDocument(projectId: string): Promise<ProjectDesignDocumentReadModel | null> {
+  const repositories = createPhase1Repositories(createPhase1DbClient());
+  const project = await repositories.projects.findById(projectId);
+  if (!project) return null;
+
+  const confirmedTasks = await listLatestConfirmedTasksByProject(projectId, 'design');
 
   const rows: ProjectDesignDocumentReadModel['rows'] = [];
   let counter = 1;
 
-  for (const task of tasks) {
-    const confirmationId = confirmations.rows.find((item) => item.taskId === task.id)?.confirmationId;
-    if (confirmationId) {
-      const snapshots = await repositories.taskConfirmations.listSnapshots(confirmationId);
-      for (const snapshot of snapshots) {
-        const payload = snapshot.payload_json as {
-          title?: string;
-          size?: string | null;
-          material?: string | null;
-          structure?: string | null;
-          quantity?: string | null;
-        };
-        rows.push({
-          id: counter++,
-          taskId: task.id,
-          taskTitle: task.title,
-          item: payload.title || task.title,
-          size: payload.size ?? '未填寫',
-          materialStructure: payload.material ?? '未填寫',
-          quantity: payload.quantity ?? '未填寫',
-        });
-      }
-      continue;
+  for (const task of confirmedTasks) {
+    const snapshots = await repositories.taskConfirmations.listSnapshots(task.confirmationId);
+    for (const snapshot of snapshots) {
+      const payload = snapshot.payload_json as {
+        title?: string;
+        size?: string | null;
+        material?: string | null;
+        structure?: string | null;
+        quantity?: string | null;
+      };
+      rows.push({
+        id: counter++,
+        taskId: task.taskId,
+        taskTitle: task.taskTitle,
+        item: payload.title || task.taskTitle,
+        size: payload.size ?? '未填寫',
+        materialStructure: payload.material ?? '未填寫',
+        quantity: payload.quantity ?? '未填寫',
+      });
     }
-
-    rows.push({
-      id: counter++,
-      taskId: task.id,
-      taskTitle: task.title,
-      item: task.title,
-      size: task.size ?? '未填寫',
-      materialStructure: task.material ?? '未填寫',
-      quantity: task.quantity ?? '未填寫',
-    });
   }
 
   return {
@@ -94,55 +100,30 @@ export async function getProjectDesignDocument(projectId: string): Promise<Proje
 }
 
 export async function getProjectProcurementDocument(projectId: string): Promise<ProjectProcurementDocumentReadModel | null> {
-  const db = createPhase1DbClient();
-  const repositories = createPhase1Repositories(db);
+  const repositories = createPhase1Repositories(createPhase1DbClient());
   const project = await repositories.projects.findById(projectId);
   if (!project) return null;
 
-  const [tasks, confirmations] = await Promise.all([
-    repositories.procurementTasks.listByProject(projectId),
-    db.query<{ taskId: string; confirmationId: string }>(`
-      select distinct on (tc.task_id)
-        tc.task_id as "taskId",
-        tc.id as "confirmationId"
-      from task_confirmations tc
-      where tc.flow_type = 'procurement'
-        and tc.project_id = $1
-        and tc.status = 'confirmed'
-      order by tc.task_id, tc.confirmation_no desc, tc.confirmed_at desc, tc.created_at desc, tc.id desc
-    `, [projectId]),
-  ]);
+  const confirmedTasks = await listLatestConfirmedTasksByProject(projectId, 'procurement');
 
   const rows: ProjectProcurementDocumentReadModel['rows'] = [];
   let counter = 1;
 
-  for (const task of tasks) {
-    const confirmationId = confirmations.rows.find((item) => item.taskId === task.id)?.confirmationId;
-    if (confirmationId) {
-      const snapshots = await repositories.taskConfirmations.listSnapshots(confirmationId);
-      for (const snapshot of snapshots) {
-        const payload = snapshot.payload_json as {
-          title?: string;
-          quantity?: string | null;
-        };
-        rows.push({
-          id: counter++,
-          taskId: task.id,
-          taskTitle: task.title,
-          item: payload.title || task.title,
-          quantity: payload.quantity ?? '未填寫',
-        });
-      }
-      continue;
+  for (const task of confirmedTasks) {
+    const snapshots = await repositories.taskConfirmations.listSnapshots(task.confirmationId);
+    for (const snapshot of snapshots) {
+      const payload = snapshot.payload_json as {
+        title?: string;
+        quantity?: string | null;
+      };
+      rows.push({
+        id: counter++,
+        taskId: task.taskId,
+        taskTitle: task.taskTitle,
+        item: payload.title || task.taskTitle,
+        quantity: payload.quantity ?? '未填寫',
+      });
     }
-
-    rows.push({
-      id: counter++,
-      taskId: task.id,
-      taskTitle: task.title,
-      item: task.title,
-      quantity: task.quantity ?? '未填寫',
-    });
   }
 
   return {
