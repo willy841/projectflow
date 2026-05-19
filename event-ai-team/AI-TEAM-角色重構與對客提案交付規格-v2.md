@@ -81,7 +81,7 @@ AM 不只整理頁次與文案，
 ### 新定位
 AM 不只是 proposal strategy writer，
 而是：
-**Proposal Director / Deck Owner**
+**Proposal Director / Deck Owner / 簡報排版負責人**
 
 ### 核心責任
 - 定義 proposal 主敘事
@@ -89,6 +89,7 @@ AM 不只是 proposal strategy writer，
 - 決定哪些頁要大圖、哪些頁要少字、哪些頁不該存在
 - 把 AE input 轉成客戶會買單的提案順序
 - 提早要求 ART 做主視覺頁
+- 負責 deck 的排版完成度，包括標題大小、文字大小、顏色、擺放位置與資訊密度
 
 ### 成功標準
 - deck 打開來像不像 proposal，而不是像整理報告
