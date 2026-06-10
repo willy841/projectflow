@@ -1,9 +1,11 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ReactNode } from "react";
 
 const navItems = [
   { label: "首頁總覽", href: "/" },
   { label: "專案管理", href: "/projects" },
+  { label: "AI 團隊看板", href: "/ai-task-board" },
   { label: "設計任務版", href: "/design-tasks" },
   { label: "採購備品板", href: "/procurement-tasks" },
   { label: "廠商發包板", href: "/vendor-assignments" },
@@ -30,7 +32,17 @@ export function AppShell({
     <main className={isDarkGlass ? "min-h-screen bg-slate-950 text-slate-100" : "min-h-screen bg-[#f4f7fb] text-slate-900"}>
       <div className={isDarkGlass ? "mx-auto flex min-h-screen w-full max-w-[1600px] gap-5 bg-slate-950 px-4 py-6 lg:px-6 xl:px-8" : "mx-auto flex min-h-screen w-full max-w-[1600px] gap-5 px-4 py-6 lg:px-6 xl:px-8"}>
         <aside className={isDarkGlass ? "hidden w-56 shrink-0 self-stretch rounded-3xl border border-white/10 bg-[linear-gradient(180deg,rgba(8,16,30,0.92),rgba(8,16,30,0.92))] p-6 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] lg:block lg:min-h-[calc(100vh-3rem)] xl:w-60" : "hidden w-56 shrink-0 rounded-3xl bg-slate-950 p-6 text-white lg:block xl:w-60"}>
-          <div className="mb-6 flex min-h-10 items-center justify-center text-center">
+          <div className="mb-6 flex min-h-10 items-center justify-center gap-3 text-center">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden p-2">
+              <Image
+                src="/company-logo.png"
+                alt="Kuya logo"
+                width={32}
+                height={32}
+                className="h-8 w-8 object-contain"
+                priority
+              />
+            </div>
             <h1 className={isDarkGlass ? "text-2xl font-semibold tracking-wide text-white/96" : "text-2xl font-semibold"}>任務版</h1>
           </div>
 
