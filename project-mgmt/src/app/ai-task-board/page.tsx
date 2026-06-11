@@ -1,4 +1,6 @@
 import { AppShellAuth } from "@/components/app-shell-auth";
+import { AppShell } from "@/components/app-shell";
+import { isAiTaskBoardOnlyVariantFromRequest } from "@/lib/app-variant-request";
 
 type TaskStatus =
   | "草稿中"
@@ -315,7 +317,8 @@ function getMatrixCellClass(value: number) {
   return "bg-white text-slate-300 ring-1 ring-slate-200";
 }
 
-export default function AITaskBoardPage() {
+export default async function AITaskBoardPage() {
+  const isBoardOnlyVariant = await isAiTaskBoardOnlyVariantFromRequest();
   const runningTasks = boardTasks.filter((task) => task.isRunning);
   const blockedTasks = boardTasks.filter((task) => task.status === "卡住中");
   const highRiskTasks = boardTasks.filter((task) => task.riskLevel === "高");
@@ -329,8 +332,8 @@ export default function AITaskBoardPage() {
     { label: "可驗證證據數", value: `${evidenceAssets.length}`, note: "含報告、資產與矩陣" },
   ];
 
-  return (
-    <AppShellAuth activePath="/ai-task-board">
+  const content = (
+    <>
       <header className="relative overflow-hidden rounded-[32px] bg-slate-950 p-7 text-white shadow-lg ring-1 ring-slate-900/80 lg:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.28),transparent_30%),radial-gradient(circle_at_bottom_left,rgba(14,165,233,0.16),transparent_35%)]" />
         <div className="relative flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
@@ -633,6 +636,16 @@ export default function AITaskBoardPage() {
           </table>
         </div>
       </section>
+    </>
+  );
+
+  if (isBoardOnlyVariant) {
+    return <AppShell activePath="/ai-task-board" navMode="ai-task-board-only">{content}</AppShell>;
+  }
+
+  return (
+    <AppShellAuth activePath="/ai-task-board">
+      {content}
     </AppShellAuth>
   );
 }

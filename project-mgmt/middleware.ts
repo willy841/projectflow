@@ -1,11 +1,35 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { isAiTaskBoardOnlyVariant } from '@/lib/app-variant';
 
 const PUBLIC_PATHS = ['/login', '/reset-password', '/forbidden'];
 
 export function middleware(request: NextRequest) {
   const startedAt = Date.now();
   const { pathname } = request.nextUrl;
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const isBoardOnlyVariant = isAiTaskBoardOnlyVariant(host);
+
+  if (isBoardOnlyVariant) {
+    if (
+      pathname.startsWith('/_next') ||
+      pathname.startsWith('/favicon') ||
+      pathname.startsWith('/public') ||
+      pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js)$/)
+    ) {
+      return NextResponse.next();
+    }
+
+    if (pathname === '/') {
+      return NextResponse.redirect(new URL('/ai-task-board', request.url));
+    }
+
+    if (pathname === '/ai-task-board') {
+      return NextResponse.next();
+    }
+
+    return NextResponse.redirect(new URL('/ai-task-board', request.url));
+  }
 
   if (
     pathname.startsWith('/_next') ||
@@ -31,13 +55,6 @@ export function middleware(request: NextRequest) {
       console.log('[middleware-root-trace]', JSON.stringify({ pathname, hasSession: false, action: 'redirect-login', host: request.headers.get('host'), forwardedHost: request.headers.get('x-forwarded-host'), forwardedProto: request.headers.get('x-forwarded-proto'), totalMs: Date.now() - startedAt }));
     }
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (pathname === '/') {
-    if (shouldTrace) {
-      console.log('[middleware-root-trace]', JSON.stringify({ pathname, hasSession: true, action: 'rewrite-root-to-projects', host: request.headers.get('host'), forwardedHost: request.headers.get('x-forwarded-host'), forwardedProto: request.headers.get('x-forwarded-proto'), totalMs: Date.now() - startedAt }));
-    }
-    return NextResponse.rewrite(new URL('/projects', request.url));
   }
 
   if (shouldTrace) {

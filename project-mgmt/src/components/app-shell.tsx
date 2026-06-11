@@ -17,16 +17,24 @@ const navItems = [
   { label: "系統設定", href: "/system-settings" },
 ];
 
+const aiTaskBoardOnlyNavItems = [
+  { label: "AI 團隊看板", href: "/ai-task-board" },
+];
+
 export function AppShell({
   children,
   activePath = "/",
   variant = "default",
+  navMode = "full",
 }: {
   children: ReactNode;
   activePath?: string;
   variant?: "default" | "dark-glass";
+  navMode?: "full" | "ai-task-board-only";
 }) {
   const isDarkGlass = variant === "dark-glass";
+  const currentNavItems = navMode === "ai-task-board-only" ? aiTaskBoardOnlyNavItems : navItems;
+  const shellTitle = navMode === "ai-task-board-only" ? "AI 看板" : "任務版";
 
   return (
     <main className={isDarkGlass ? "min-h-screen bg-slate-950 text-slate-100" : "min-h-screen bg-[#f4f7fb] text-slate-900"}>
@@ -43,11 +51,11 @@ export function AppShell({
                 priority
               />
             </div>
-            <h1 className={isDarkGlass ? "text-2xl font-semibold tracking-wide text-white/96" : "text-2xl font-semibold"}>任務版</h1>
+            <h1 className={isDarkGlass ? "text-2xl font-semibold tracking-wide text-white/96" : "text-2xl font-semibold"}>{shellTitle}</h1>
           </div>
 
           <nav className="space-y-2 text-sm">
-            {navItems.map((item) => {
+            {currentNavItems.map((item) => {
               const isActive = item.href !== "#" && activePath === item.href;
 
               if (item.href === "#") {
