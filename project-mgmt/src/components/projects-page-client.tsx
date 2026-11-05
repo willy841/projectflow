@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getProjectRouteId, type Project } from "@/components/project-data";
@@ -20,6 +20,20 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
   const [pendingDeleteProject, setPendingDeleteProject] = useState<Project | null>(null);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteNameInputRef = useRef<HTMLInputElement>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!pendingDeleteProject) return;
+    const dialog = deleteDialogRef.current;
+    dialog?.showModal();
+    deleteNameInputRef.current?.focus();
+    return () => {
+      dialog?.close();
+      deleteTriggerRef.current?.focus({ preventScroll: true });
+    };
+  }, [pendingDeleteProject]);
 
   useEffect(() => {
     setProjects(initialProjects);
@@ -47,7 +61,7 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
   const pagedProjects = visibleProjects.slice((currentPage - 1) * PROJECTS_PER_PAGE, currentPage * PROJECTS_PER_PAGE);
 
   async function confirmDeleteProject() {
-    if (!pendingDeleteProject) return;
+    if (!pendingDeleteProject || deletingProjectId || deleteConfirmName.trim() !== pendingDeleteProject.name) return;
 
     setDeletingProjectId(pendingDeleteProject.id);
     setDeleteError("");
@@ -182,7 +196,8 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
                           <button
                             type="button"
                             disabled={isDeleting}
-                            onClick={() => {
+                            onClick={(event) => {
+                              deleteTriggerRef.current = event.currentTarget;
                               setDeleteError("");
                               setDeleteConfirmName("");
                               setPendingDeleteProject(project);
@@ -252,17 +267,30 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
       </section>
 
       {pendingDeleteProject ? (
-        <section className="rounded-[32px] border border-rose-400/20 bg-[linear-gradient(180deg,rgba(70,18,32,0.34),rgba(32,10,18,0.24))] p-6 shadow-[0_30px_70px_-36px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-[28px]">
+        <dialog
+          ref={deleteDialogRef}
+          aria-labelledby="project-delete-title"
+          aria-describedby="project-delete-description"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (deletingProjectId) return;
+            setPendingDeleteProject(null);
+            setDeleteConfirmName("");
+            setDeleteError("");
+          }}
+          className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[32px] border border-rose-400/20 bg-slate-950 p-6 text-slate-100 shadow-[0_30px_70px_-36px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm"
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-xl font-semibold text-slate-100">確認刪除專案</h3>
+              <h3 id="project-delete-title" className="text-xl font-semibold text-slate-100">確認刪除專案</h3>
               <p className="mt-1 text-sm text-slate-300">
                 你即將刪除 <span className="font-semibold text-slate-100">{pendingDeleteProject.name}</span>。
               </p>
-              <p className="mt-2 text-sm text-rose-200">此動作不可回復，請手動輸入專案名稱後再刪除。</p>
+              <p id="project-delete-description" className="mt-2 text-sm text-rose-200">此動作不可回復，請手動輸入專案名稱後再刪除。</p>
             </div>
             <button
               type="button"
+              disabled={Boolean(deletingProjectId)}
               onClick={() => {
                 setPendingDeleteProject(null);
                 setDeleteConfirmName("");
@@ -275,9 +303,11 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
           </div>
 
           <div className="pf-panel-soft mt-5">
-            <p className="text-sm font-medium text-slate-200">請輸入專案名稱確認刪除</p>
+            <label htmlFor="project-delete-name" className="text-sm font-medium text-slate-200">請輸入專案名稱確認刪除</label>
             <p className="mt-1 text-xs text-slate-400">必須完整輸入：{pendingDeleteProject.name}</p>
             <input
+              id="project-delete-name"
+              ref={deleteNameInputRef}
               value={deleteConfirmName}
               onChange={(event) => setDeleteConfirmName(event.target.value)}
               placeholder="輸入專案名稱"
@@ -302,7 +332,7 @@ export function ProjectsPageClient({ initialProjects }: { initialProjects: Proje
               {deletingProjectId === pendingDeleteProject.id ? "刪除中..." : "確認刪除專案"}
             </button>
           </div>
-        </section>
+        </dialog>
       ) : null}
     </>
   );
